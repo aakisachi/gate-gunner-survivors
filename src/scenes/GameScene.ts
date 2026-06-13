@@ -36,7 +36,6 @@ export class GameScene extends Phaser.Scene {
   private enemies!: Phaser.Physics.Arcade.Group;
   private pickups!: Phaser.Physics.Arcade.Group;
   private gates!: Phaser.Physics.Arcade.Group;
-  private allyColliders: Phaser.Physics.Arcade.Collider[] = [];
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keyA!: Phaser.Input.Keyboard.Key;
   private keyD!: Phaser.Input.Keyboard.Key;
@@ -230,18 +229,6 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  private rebuildAllyCollision(): void {
-    this.allyColliders.forEach((collider) => collider.destroy());
-    this.allyColliders = [];
-    this.allies.forEach((ally) => {
-      const collider = this.physics.add.overlap(ally, this.enemies, (_allyObject, enemyObject) => {
-        if (!(enemyObject instanceof Enemy)) return;
-        this.enemyContact(enemyObject);
-      });
-      this.allyColliders.push(collider);
-    });
-  }
-
   private updateMovement(delta: number): void {
     const keyboardDirection =
       (this.cursors.left.isDown || this.keyA.isDown ? -1 : 0) +
@@ -300,8 +287,8 @@ export class GameScene extends Phaser.Scene {
           enemy.clearTint();
         }
       } else {
-        const difference = this.player.x - enemy.x;
-        body.setVelocityX(Phaser.Math.Clamp(difference * 0.08, -42, 42));
+        // 通常敵は左右に寄らず、まっすぐ下へ歩きます。
+        body.setVelocityX(0);
         body.setVelocityY(enemy.moveSpeed);
       }
     });
@@ -328,9 +315,9 @@ export class GameScene extends Phaser.Scene {
     this.enemies.getChildren().forEach((child) => {
       const enemy = child as Enemy;
       if (!enemy.active || enemy.isBoss) return;
+      // 画面下を通り抜けた敵は、ライフを減らさずに片付けるだけにします。
       if (enemy.y > CONFIG.height + 45) {
         enemy.deactivate();
-        this.damagePlayer(enemy.contactDamage);
       }
     });
     this.pickups.getChildren().forEach((child) => {
@@ -694,7 +681,6 @@ export class GameScene extends Phaser.Scene {
       ally.formationIndex = this.allies.length;
       this.allies.push(ally);
     }
-    this.rebuildAllyCollision();
   }
 
   private removeAllies(amount: number): void {
@@ -702,7 +688,6 @@ export class GameScene extends Phaser.Scene {
       const ally = this.allies.pop();
       ally?.destroy();
     }
-    this.rebuildAllyCollision();
   }
 
   private spawnPickup(x: number, y: number, type: PickupType): void {
